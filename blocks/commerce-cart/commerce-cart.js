@@ -86,6 +86,7 @@ export default async function decorate(block) {
   const $emptyCart = fragment.querySelector('.cart__empty-cart');
   const $giftOptions = fragment.querySelector('.cart__gift-options');
   const $rightColumn = fragment.querySelector('.cart__right-column');
+  let freeShippingMessage;
 
   block.innerHTML = '';
   block.appendChild(fragment);
@@ -188,6 +189,14 @@ export default async function decorate(block) {
       enableRemoveItem: enableRemoveItem === 'true',
       undo: undo === 'true',
       slots: {
+        Heading: (ctx) => {
+          freeShippingMessage = document.createElement('p');
+          freeShippingMessage.className = 'cart__free-shipping-message';
+          freeShippingMessage.setAttribute('role', 'status');
+          freeShippingMessage.setAttribute('aria-live', 'polite');
+          freeShippingMessage.hidden = true;
+          ctx.appendChild(freeShippingMessage);
+        },
         Thumbnail: (ctx) => {
           const { item, defaultImageProps } = ctx;
           const anchorWrapper = document.createElement('a');
@@ -299,6 +308,25 @@ export default async function decorate(block) {
       },
     })($giftOptions),
   ]);
+
+  const updateFreeShippingMessage = (cartData) => {
+    const subtotal = cartData?.subtotal?.includingDiscountOnly?.value;
+    const showMessage = cartData?.totalQuantity > 0 && Number(subtotal) < 50;
+
+    if (freeShippingMessage) {
+      freeShippingMessage.hidden = !showMessage;
+      freeShippingMessage.textContent = showMessage
+        ? 'Free shipping on orders over $50'
+        : '';
+    }
+  };
+
+  const freeShippingSubscription = events.on('cart/data', updateFreeShippingMessage);
+  updateFreeShippingMessage(events.lastPayload('cart/data'));
+
+  block.addEventListener('aem:teardown', () => {
+    freeShippingSubscription?.off();
+  }, { once: true });
 
   let cartViewEventPublished = false;
   // Events

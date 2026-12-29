@@ -137,8 +137,11 @@ export default async function decorate(block) {
 
     CarouselMainImage: (ctx) => {
       if (ctx.mediaType === 'image') {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'product-details__magnifier-image';
         tryRenderAemAssetsImage(ctx, {
           ...imageSlotConfig(ctx),
+          wrapper,
         });
       }
     },
@@ -236,6 +239,8 @@ export default async function decorate(block) {
       product,
     })($wishlistToggleBtn),
   ]);
+
+  setupProductImageMagnifier(block, [$galleryMobile, $gallery]);
 
   // Configuration – Button - Add to Cart
   const getProductName = () => product?.name || product?.sku;
@@ -433,4 +438,131 @@ function imageSlotConfig(ctx) {
       height: defaultImageProps.height,
     },
   };
+}
+
+function setupProductImageMagnifier(block, galleryContainers) {
+  const coarsePointer = window.matchMedia('(hover: none), (pointer: coarse)');
+  let touchDetected = 'ontouchstart' in window;
+  let enabled = !touchDetected && !coarsePointer.matches;
+  const controllers = new Map();
+  const attachedImages = new Set();
+  const observers = [];
+
+  const resetImage = (image) => {
+    image.classList.remove('is-magnified');
+    image.style.transformOrigin = '';
+  };
+
+  const detachImage = (image) => {
+    controllers.get(image)?.abort();
+    controllers.delete(image);
+    attachedImages.delete(image);
+  };
+
+  const detachAll = () => {
+    attachedImages.forEach((image) => {
+      resetImage(image);
+      controllers.get(image)?.abort();
+      controllers.delete(image);
+    });
+    attachedImages.clear();
+  };
+
+  const attachImage = (image) => {
+    if (!enabled || attachedImages.has(image)) {
+      return;
+    }
+
+    const controller = new AbortController();
+    let originFrame;
+
+    const updateOrigin = (event) => {
+      window.cancelAnimationFrame(originFrame);
+      originFrame = window.requestAnimationFrame(() => {
+        const bounds = image.getBoundingClientRect();
+        const cursorX = ((event.clientX - bounds.left) / bounds.width) * 100;
+        const cursorY = ((event.clientY - bounds.top) / bounds.height) * 100;
+        const x = Math.min(100, Math.max(0, cursorX));
+        const y = Math.min(100, Math.max(0, cursorY));
+        image.style.transformOrigin = `${x}% ${y}%`;
+      });
+    };
+
+    image.addEventListener('mouseenter', () => {
+      if (!enabled || touchDetected) {
+        return;
+      }
+      image.classList.add('is-magnified');
+      image.style.transformOrigin = '50% 50%';
+    }, { signal: controller.signal });
+
+    image.addEventListener('mousemove', (event) => {
+      if (!enabled || touchDetected || event.pointerType === 'touch') {
+        return;
+      }
+      updateOrigin(event);
+    }, { signal: controller.signal });
+
+    image.addEventListener('mouseleave', () => {
+      window.cancelAnimationFrame(originFrame);
+      resetImage(image);
+    }, { signal: controller.signal });
+
+    controllers.set(image, controller);
+    attachedImages.add(image);
+  };
+
+  const syncImages = () => {
+    const currentImages = new Set();
+
+    galleryContainers.forEach((container) => {
+      container.querySelectorAll('.product-details__magnifier-image img')
+        .forEach((image) => currentImages.add(image));
+    });
+
+    attachedImages.forEach((image) => {
+      if (!currentImages.has(image) || !image.isConnected) {
+        detachImage(image);
+      }
+    });
+
+    currentImages.forEach((image) => attachImage(image));
+  };
+
+  const updateEnabled = () => {
+    enabled = !touchDetected && !coarsePointer.matches;
+    if (!enabled) {
+      detachAll();
+    } else {
+      syncImages();
+    }
+  };
+
+  const handleTouchStart = () => {
+    touchDetected = true;
+    updateEnabled();
+  };
+
+  const handlePointerChange = () => updateEnabled();
+
+  window.addEventListener('touchstart', handleTouchStart, {
+    capture: true,
+    passive: true,
+  });
+  coarsePointer.addEventListener('change', handlePointerChange);
+
+  galleryContainers.forEach((container) => {
+    const observer = new MutationObserver(syncImages);
+    observer.observe(container, { childList: true, subtree: true });
+    observers.push(observer);
+  });
+
+  syncImages();
+
+  block.addEventListener('aem:teardown', () => {
+    observers.forEach((observer) => observer.disconnect());
+    window.removeEventListener('touchstart', handleTouchStart, true);
+    coarsePointer.removeEventListener('change', handlePointerChange);
+    detachAll();
+  }, { once: true });
 }

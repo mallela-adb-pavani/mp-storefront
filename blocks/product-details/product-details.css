@@ -45,6 +45,48 @@
   max-height: unset;;
 }
 
+.product-details__magnifier-image {
+  --magnifier-background: var(--color-neutral-100);
+  --magnifier-transition-duration: 180ms;
+  --magnifier-origin-transition-duration: 80ms;
+
+  overflow: hidden;
+  background: var(--magnifier-background);
+}
+
+[data-theme='dark'] .product-details__magnifier-image,
+.product-details__magnifier-image[data-theme='dark'] {
+  --magnifier-background: var(--color-neutral-900);
+}
+
+.product-details__magnifier-image img {
+  transform: scale(1);
+  transform-origin: 50% 50%;
+  transition:
+    transform var(--magnifier-transition-duration) ease-out,
+    transform-origin var(--magnifier-origin-transition-duration) ease-out;
+  will-change: transform;
+}
+
+.product-details__magnifier-image img.is-magnified {
+  transform: scale(2.25);
+}
+
+@media (hover: none), (pointer: coarse) {
+  .product-details__magnifier-image img {
+    transition: none;
+  }
+
+  .product-details__magnifier-image img.is-magnified {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .product-details__magnifier-image img {
+    transition: none;
+  }
+}
 
 .product-details__configuration {
   grid-column: 1 / span 4;
