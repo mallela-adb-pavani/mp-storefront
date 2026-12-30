@@ -311,13 +311,39 @@ export default async function decorate(block) {
 
   const updateFreeShippingMessage = (cartData) => {
     const subtotal = cartData?.subtotal?.includingDiscountOnly?.value;
-    const showMessage = cartData?.totalQuantity > 0 && Number(subtotal) < 50;
+    const subtotalValue = Number(subtotal);
+    const itemsEmpty = Array.isArray(cartData?.items)
+      && cartData.items.length === 0;
+    const emptyCart = itemsEmpty
+      || !Number.isFinite(subtotalValue)
+      || subtotalValue <= 0;
 
     if (freeShippingMessage) {
-      freeShippingMessage.hidden = !showMessage;
-      freeShippingMessage.textContent = showMessage
-        ? 'Free shipping on orders over $50'
-        : '';
+      freeShippingMessage.hidden = emptyCart;
+      freeShippingMessage.classList.remove('is-visible', 'is-below', 'is-unlocked');
+      freeShippingMessage.removeAttribute('data-label');
+
+      if (emptyCart) {
+        freeShippingMessage.textContent = '';
+        return;
+      }
+
+      freeShippingMessage.classList.add('is-visible');
+      if (subtotalValue < 50) {
+        const remainingAmount = Math.ceil((50 - subtotalValue) * 100) / 100;
+        const formattedRemainingAmount = new Intl.NumberFormat('en-US', {
+          style: 'currency',
+          currency: 'USD',
+        }).format(remainingAmount);
+        freeShippingMessage.classList.add('is-below');
+        freeShippingMessage.dataset.label = `ADD ${formattedRemainingAmount}`;
+        const message = `Add ${formattedRemainingAmount} more to unlock free shipping`;
+        freeShippingMessage.textContent = message;
+      } else {
+        freeShippingMessage.classList.add('is-unlocked');
+        freeShippingMessage.dataset.label = 'UNLOCKED';
+        freeShippingMessage.textContent = 'Free shipping on orders over $50';
+      }
     }
   };
 

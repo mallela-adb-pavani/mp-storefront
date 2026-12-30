@@ -19,6 +19,52 @@ import renderSellerAssistedBuyingBanner from './renderSellerAssistedBuyingBanner
 const isDesktop = window.matchMedia('(min-width: 900px)');
 
 const labels = await fetchPlaceholders();
+const THEME_STORAGE_KEY = 'storefront-theme';
+const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+let themeToggleButton;
+
+function getStoredTheme() {
+  try {
+    const storedTheme = window.localStorage.getItem(THEME_STORAGE_KEY);
+    return storedTheme === 'dark' || storedTheme === 'light'
+      ? storedTheme
+      : null;
+  } catch (error) {
+    console.warn('Unable to read the saved storefront theme.', error);
+    return null;
+  }
+}
+
+function storeTheme(theme) {
+  try {
+    window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+  } catch (error) {
+    console.warn('Unable to save the storefront theme.', error);
+  }
+}
+
+function updateThemeToggle(theme) {
+  if (!themeToggleButton) return;
+
+  const isDark = theme === 'dark';
+  const nextThemeLabel = isDark ? 'Switch to light theme' : 'Switch to dark theme';
+  themeToggleButton.innerHTML = isDark
+    ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.66 6.34l1.41-1.41" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+    : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.2 14.1A8.5 8.5 0 0 1 9.9 3.8 8.5 8.5 0 1 0 20.2 14.1Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  themeToggleButton.setAttribute('aria-label', nextThemeLabel);
+  themeToggleButton.setAttribute('title', nextThemeLabel);
+  themeToggleButton.setAttribute('aria-pressed', isDark ? 'true' : 'false');
+}
+
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.documentElement.style.colorScheme = theme;
+  updateThemeToggle(theme);
+}
+
+const savedTheme = getStoredTheme();
+let currentTheme = savedTheme || (systemTheme.matches ? 'dark' : 'light');
+applyTheme(currentTheme);
 
 const overlay = document.createElement('div');
 overlay.classList.add('overlay');
@@ -234,6 +280,28 @@ export default async function decorate(block) {
   }
 
   const navTools = nav.querySelector('.nav-tools');
+
+  /** Theme toggle */
+  const themeToggle = document.createRange().createContextualFragment(`
+    <div class="theme-toggle-wrapper nav-tools-wrapper">
+      <button type="button" class="nav-theme-toggle" aria-pressed="false"></button>
+    </div>
+  `);
+  navTools.append(themeToggle);
+  themeToggleButton = navTools.querySelector('.nav-theme-toggle');
+  updateThemeToggle(currentTheme);
+  themeToggleButton.addEventListener('click', () => {
+    currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+    applyTheme(currentTheme);
+    storeTheme(currentTheme);
+  });
+
+  systemTheme.addEventListener('change', (event) => {
+    if (!getStoredTheme()) {
+      currentTheme = event.matches ? 'dark' : 'light';
+      applyTheme(currentTheme);
+    }
+  });
 
   /** Wishlist */
   const wishlist = document.createRange().createContextualFragment(`
@@ -562,7 +630,7 @@ export default async function decorate(block) {
       authDropinContainer.style.display = 'block';
       authButton.innerHTML = `
         <svg width="25" height="25" viewBox="0 0 24 24" aria-label="My Account">
-          <g fill="none" stroke="#000000" stroke-width="1.5">
+          <g fill="none" stroke="currentColor" stroke-width="1.5">
             <circle cx="12" cy="6" r="4"></circle>
             <path d="M20 17.5c0 2.485 0 4.5-8 4.5s-8-2.015-8-4.5S7.582 13 12 13s8 2.015 8 4.5Z"></path>
           </g>

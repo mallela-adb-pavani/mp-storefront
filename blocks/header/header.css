@@ -346,6 +346,18 @@ header nav .nav-tools-wrapper>button {
   width: 40px;
 }
 
+header nav .nav-tools button.nav-theme-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+header nav .nav-tools button.nav-theme-toggle svg {
+  width: 22px;
+  height: 22px;
+  pointer-events: none;
+}
+
 header nav .nav-sections .authCombineNavElement button {
   all: unset;
   cursor: pointer;
@@ -355,10 +367,23 @@ header nav .nav-sections .authCombineNavElement button {
 }
 
 header nav .nav-tools button.nav-cart-button {
-  background-image: url('../../icons/cart.svg');
-  background-repeat: no-repeat;
-  background-position: center;
   position: relative;
+}
+
+header nav .nav-tools button.nav-cart-button::before,
+header nav .nav-tools button.nav-wishlist-button::before,
+header nav .nav-tools button.nav-search-button::before {
+  content: '';
+  position: absolute;
+  inset: 8px;
+  background: currentcolor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}
+
+header nav .nav-tools button.nav-cart-button::before {
+  mask-image: url('../../icons/cart.svg');
 }
 
 header nav .nav-tools button.nav-cart-button[data-count]::after {
@@ -390,17 +415,20 @@ header nav .nav-tools .nav-cart-status {
 }
 
 header nav .nav-tools button.nav-wishlist-button {
-  background-image: url('../../icons/heart.svg');
-  background-repeat: no-repeat;
-  background-position: center;
   position: relative;
+}
+
+header nav .nav-tools button.nav-wishlist-button::before {
+  mask-image: url('../../icons/heart.svg');
 }
 
 header nav .nav-tools button.nav-search-button {
   font-size: 0;
-  background-image: url('../../icons/search.svg');
-  background-repeat: no-repeat;
-  background-position: center;
+  position: relative;
+}
+
+header nav .nav-tools button.nav-search-button::before {
+  mask-image: url('../../icons/search.svg');
 }
 
 header .nav-search-panel {
